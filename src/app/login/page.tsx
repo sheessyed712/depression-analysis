@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LoginForm } from '@/components/auth/login-form';
 import { Logo } from '@/components/logo';
+import { Button } from '@/components/ui/button';
 
 export default function LoginPage() {
   return (
