@@ -7,17 +7,28 @@ import { Logo } from '@/components/logo';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { Loader2 } from 'lucide-react';
 
 export default function Home() {
   const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-image');
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
 
-  if (user) {
-    router.replace('/dashboard');
-    return null;
-  }
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.replace('/dashboard');
+    }
+  }, [user, isUserLoading, router]);
 
+  if (isUserLoading || user) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+  
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
