@@ -87,6 +87,7 @@ export function AnalysisForm() {
       });
       router.push('/dashboard');
     } catch (error: any) {
+      console.error('Analysis failed:', error);
       toast({
         variant: 'destructive',
         title: 'Analysis Failed',

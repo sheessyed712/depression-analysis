@@ -14,6 +14,7 @@ import {z} from 'genkit';
 const AnalyzeUserContentInputSchema = z.object({
   contentType: z.enum(['text', 'audio', 'image', 'video']).describe('The type of the content being analyzed.'),
   content: z.string().describe('The user-provided content (text, audio data URI, image data URI, or video data URI). For data URIs, ensure they include a MIME type and use Base64 encoding.'),
+  isText: z.boolean().describe('A boolean indicating if the content is text.'),
 });
 export type AnalyzeUserContentInput = z.infer<typeof AnalyzeUserContentInputSchema>;
 
@@ -26,8 +27,12 @@ const AnalyzeUserContentOutputSchema = z.object({
 });
 export type AnalyzeUserContentOutput = z.infer<typeof AnalyzeUserContentOutputSchema>;
 
-export async function analyzeUserContent(input: AnalyzeUserContentInput): Promise<AnalyzeUserContentOutput> {
-  return analyzeUserContentFlow(input);
+export async function analyzeUserContent(input: Omit<AnalyzeUserContentInput, 'isText'>): Promise<AnalyzeUserContentOutput> {
+  const flowInput = {
+    ...input,
+    isText: input.contentType === 'text',
+  }
+  return analyzeUserContentFlow(flowInput);
 }
 
 const prompt = ai.definePrompt({
@@ -38,10 +43,7 @@ const prompt = ai.definePrompt({
 
 Content type: {{{contentType}}}
 Content: 
-{{#if (eq contentType "text")}}{{content}}{{else}}{{media url=content}}{{/if}}`,
-  templateHelpers: {
-    eq: (a: any, b: any) => a === b,
-  },
+{{#if isText}}{{content}}{{else}}{{media url=content}}{{/if}}`,
 });
 
 const analyzeUserContentFlow = ai.defineFlow(
