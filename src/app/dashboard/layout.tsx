@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useAuth } from '@/firebase';
 import { getUserProfile } from '@/lib/firestore';
 import type { UserProfile } from '@/lib/types';
-import { Loader2 } from 'lucide-react';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarFooter } from '@/components/ui/sidebar';
 import { SidebarNav } from '@/components/dashboard/sidebar-nav';
 import { Logo } from '@/components/logo';
@@ -54,6 +53,9 @@ export default function DashboardLayout({
         try {
             const profile = await getUserProfile(db, user.uid);
             setUserProfile(profile);
+            if (profile && !profile.consent) {
+              router.replace('/consent');
+            }
         } catch (error) {
             console.error("Failed to fetch user profile", error);
         } finally {
@@ -65,14 +67,8 @@ export default function DashboardLayout({
     if (user) {
       fetchProfile();
     }
-  }, [user, db]);
-
-  useEffect(() => {
-    if (!profileLoading && userProfile && !userProfile.consent) {
-      router.replace('/consent');
-    }
-  }, [userProfile, profileLoading, router]);
-
+  }, [user, db, router]);
+  
   const handleLogout = async () => {
     if (auth) {
       await auth.signOut();
@@ -80,16 +76,6 @@ export default function DashboardLayout({
     router.push('/login');
   };
   
-  const isLoading = isUserLoading || profileLoading;
-
-  if (isLoading || !userProfile || (userProfile && !userProfile.consent)) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <DashboardContext.Provider value={{ userProfile, profileLoading }}>
       <SidebarProvider>
