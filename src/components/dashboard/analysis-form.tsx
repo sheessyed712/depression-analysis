@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -26,13 +27,17 @@ const formSchema = z.object({
 export function AnalysisForm() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ContentType>('text');
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+      text: '',
+      file: undefined,
+    },
   });
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, field: any) => {
@@ -42,6 +47,10 @@ export function AnalysisForm() {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (isUserLoading) {
+      toast({ variant: 'destructive', title: 'Please wait for user authentication to complete.' });
+      return;
+    }
     if (!user) {
       toast({ variant: 'destructive', title: 'You must be logged in.' });
       return;
@@ -116,7 +125,7 @@ export function AnalysisForm() {
             <TabsTrigger value="video"><Video className="mr-2 h-4 w-4" />Video</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="text">
+          <TabsContent value="text" forceMount>
             <FormField
               control={form.control}
               name="text"
@@ -137,18 +146,19 @@ export function AnalysisForm() {
           </TabsContent>
 
           {(['audio', 'image', 'video'] as ContentType[]).map(type => (
-            <TabsContent key={type} value={type}>
+            <TabsContent key={type} value={type} forceMount={activeTab === type}>
               <FormField
                 control={form.control}
                 name="file"
-                render={({ field }) => (
+                render={({ field: { onChange, value, ...rest } }) => (
                   <FormItem>
                     <FormLabel>Upload your {type} file</FormLabel>
                     <FormControl>
                       <Input
                         type="file"
                         accept={fileInputAccept[type]}
-                        onChange={(e) => handleFileChange(e, field)}
+                        onChange={(e) => handleFileChange(e, { onChange })}
+                        {...rest}
                       />
                     </FormControl>
                     <FormMessage />
