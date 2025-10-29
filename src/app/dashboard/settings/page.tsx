@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -42,7 +41,8 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [deleteLoading, setDeleteLoading] = useState(false);
-  
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+
   const { userProfile, profileLoading } = useDashboard();
 
   const form = useForm<ProfileFormValues>({
@@ -81,22 +81,25 @@ export default function SettingsPage() {
   };
 
   const handleDeleteData = async () => {
-    if (!user || !auth) return;
+    if (!user || !auth || deleteConfirmation !== 'DELETE') return;
     setDeleteLoading(true);
     try {
       await deleteUserData(db, user.uid);
-      await auth.signOut();
+      // This will trigger onAuthStateChanged and redirect via layout effect
+      await auth.currentUser?.delete();
       toast({
-        title: 'Data Deleted',
+        title: 'Account Deleted',
         description: 'Your account and all associated data have been successfully deleted.',
       });
       router.push('/');
     } catch (error) {
+      console.error(error);
       toast({
         variant: 'destructive',
-        title: 'Error Deleting Data',
-        description: 'Could not delete your data. Please try again.',
+        title: 'Error Deleting Account',
+        description: 'Could not delete your account. Please log out and log back in before trying again.',
       });
+    } finally {
       setDeleteLoading(false);
     }
   };
@@ -137,7 +140,7 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Profile Information</CardTitle>
-              <CardDescription>Manage your personal account details.</CardDescription>
+              <CardDescription>Manage your personal account details. Your email address cannot be changed.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormField
@@ -193,14 +196,23 @@ export default function SettingsPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This will permanently delete your account, all your analysis history, and associated data. This action cannot be undone.
+                  This will permanently delete your account and all associated data. This action cannot be undone. To confirm, please type <strong>DELETE</strong> below.
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <div className="py-2">
+                <Input 
+                  id="delete-confirm"
+                  value={deleteConfirmation}
+                  onChange={(e) => setDeleteConfirmation(e.target.value)}
+                  placeholder='Type "DELETE" to confirm'
+                  className="border-destructive focus-visible:ring-destructive"
+                />
+              </div>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteData} disabled={deleteLoading} className="bg-destructive hover:bg-destructive/90">
+                <AlertDialogCancel onClick={() => setDeleteConfirmation('')}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteData} disabled={deleteLoading || deleteConfirmation !== 'DELETE'} className="bg-destructive hover:bg-destructive/90">
                   {deleteLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Yes, delete my data
+                  Yes, delete my account
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
