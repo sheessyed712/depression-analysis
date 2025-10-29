@@ -1,125 +1,122 @@
 /**
- * @fileoverview Firestore Security Rules for the mental-health-analysis app.
+ * @fileoverview Firestore Security Rules for the mental-health-tracker application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Each user has full control
- * over their own data, and no user can access another user's data. Rules are designed
- * for Authorization Independence, and to prevent Rules are Filters anti-pattern by
- * structurally segregating private data under user-specific paths.
+ * This ruleset enforces a strict user-ownership model. Each user has a dedicated data tree under `/users/{userId}`.
+ * Only the authenticated user can read and write their own data. No data is publicly accessible.
  *
  * Data Structure:
- * The database is structured with a top-level `/users/{userId}` collection.
- * Each user document contains profile information.  Each user document has two
- * subcollections: `analyses` and `alerts`. All access control is based on the
- * authenticated user's ID.
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/analyses/{analysisId}: Stores mental health analysis results for a user.
+ * - /users/{userId}/alerts/{alertId}: Stores alerts generated from analysis results.
  *
  * Key Security Decisions:
- * - Users can only access their own data.
- * - Listing all users is disallowed to protect privacy.
- * - Data required for authorization decisions (userId) is denormalized onto
- *   documents to avoid costly `get()` calls within the rules.
+ * - Users can only access their own data, preventing cross-user data access.
+ * - Listing all users is disallowed for privacy.
+ * - Data consistency is enforced by validating the userId in the path against the authenticated user's ID on creation and ensuring immutability on updates.
+ *
+ * Denormalization for Authorization:
+ *  All data relevant for authorization (user IDs) is embedded within the document or path, eliminating the need for `get()` calls in the rules.
+ *  For example, the `analyses` and `alerts` collections are nested under `/users/{userId}`, allowing for easy verification of ownership.
+ *
+ * Structural Segregation:
+ *  All private user data is stored under the `/users/{userId}` path, ensuring that `list` operations can be securely filtered based on the authenticated user.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is signed in.
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Helper function to check if the requested user ID matches the authenticated user's ID.
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    // Helper function to check if the requested user ID matches the authenticated user's ID and the resource exists.
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
     /**
-     * @description Secure user profiles. Only the user themselves can read and write their profile.
+     * @description Secures the user profile document. Only the authenticated user can read or write their own profile.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' creates their profile.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.id: 'user123'
-     * @allow (get) User with ID 'user123' reads their profile.
-     *   - request.auth.uid: 'user123'
-     * @deny (create) User with ID 'user123' tries to create a profile for 'user456'.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.id: 'user456'
-     * @deny (get) User with ID 'user123' tries to read the profile of 'user456'.
-     *   - request.auth.uid: 'user123'
+     * @allow (get, update, delete) Authenticated user with ID 'user123' reading/updating their own profile at /users/user123.
+     * @allow (create) Authenticated user with ID 'user123' creating their own profile at /users/user123.
+     * @deny (get, update, delete) Authenticated user with ID 'user456' attempting to read/update/delete the profile of user 'user123' at /users/user123.
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      // Allow a user to create their own profile if the userId matches their auth.uid
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      // Allow a user to get their own profile
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      //get and list operations
       allow get: if isOwner(userId);
-      // Allow a user to update their own profile if the userId matches their auth.uid and it already exists. Enforce id immutability.
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      // Allow a user to delete their own profile if the userId matches their auth.uid and it already exists.
-      allow delete: if isExistingOwner(userId);
-      // Prevent anyone from listing all users
       allow list: if false;
+
+      //write operations
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure analysis results. Only the user themselves can read and write their analysis results.
+     * @description Secures the analysis subcollection. Only the authenticated user can read or write their own analysis documents.
      * @path /users/{userId}/analyses/{analysisId}
-     * @allow (create) User with ID 'user123' creates an analysis with userId 'user123'.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.userId: 'user123'
-     * @allow (get) User with ID 'user123' reads their analysis.
-     *   - request.auth.uid: 'user123'
-     * @deny (create) User with ID 'user123' tries to create an analysis for 'user456'.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.userId: 'user456'
-     * @deny (get) User with ID 'user123' tries to read the analysis of 'user456'.
-     *   - request.auth.uid: 'user123'
-     * @principle Enforces document ownership for all operations.
+     * @allow (get, update, delete) Authenticated user with ID 'user123' reading/updating/deleting their own analysis at /users/user123/analyses/analysis456.
+     * @allow (create) Authenticated user with ID 'user123' creating an analysis under their profile at /users/user123/analyses/analysis456.
+     * @deny (get, update, delete) Authenticated user with ID 'user456' attempting to read/update/delete the analysis of user 'user123' at /users/user123/analyses/analysis456.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/analyses/{analysisId} {
-      // Allow a user to create an analysis entry for themselves if the userId matches their auth.uid
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      // Allow a user to get their own analysis entries
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      //get and list operations
       allow get: if isOwner(userId);
-      // Allow a user to update their own analysis entries if the userId matches their auth.uid and it already exists. Enforce userId immutability.
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      // Allow a user to delete their own analysis entries if the userId matches their auth.uid and it already exists.
-      allow delete: if isExistingOwner(userId);
-      // Allow the owner to list their own analysis documents
       allow list: if isOwner(userId);
+
+      //write operations
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
     }
 
-    /**
-     * @description Secure alerts. Only the user themselves can read and write their alerts.
-     * @path /users/{userId}/alerts/{alertId}
-     * @allow (create) User with ID 'user123' creates an alert with userId 'user123'.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.userId: 'user123'
-     * @allow (get) User with ID 'user123' reads their alerts.
-     *   - request.auth.uid: 'user123'
-     * @deny (create) User with ID 'user123' tries to create an alert for 'user456'.
-     *   - request.auth.uid: 'user123'
-     *   - request.resource.data.userId: 'user456'
-     * @deny (get) User with ID 'user123' tries to read the alert of 'user456'.
-     *   - request.auth.uid: 'user123'
-     * @principle Enforces document ownership for all operations.
-     */
+     /**
+      * @description Secures the alerts subcollection. Only the authenticated user can read or write their own alert documents.
+      * @path /users/{userId}/alerts/{alertId}
+      * @allow (get, update, delete) Authenticated user with ID 'user123' reading/updating/deleting their own alert at /users/user123/alerts/alert456.
+      * @allow (create) Authenticated user with ID 'user123' creating an alert under their profile at /users/user123/alerts/alert456.
+      * @deny (get, update, delete) Authenticated user with ID 'user456' attempting to read/update/delete the alert of user 'user123' at /users/user123/alerts/alert456.
+      * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+      */
     match /users/{userId}/alerts/{alertId} {
-      // Allow a user to create an alert for themselves if the userId matches their auth.uid
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      // Allow a user to get their own alerts
-      allow get: if isOwner(userId);
-      // Allow a user to update their own alerts if the userId matches their auth.uid and it already exists. Enforce userId immutability.
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      // Allow a user to delete their own alerts if the userId matches their auth.uid and it already exists.
-      allow delete: if isExistingOwner(userId);
-      // Allow the owner to list their own alerts documents
-      allow list: if isOwner(userId);
-    }
+       function isSignedIn() {
+         return request.auth != null;
+       }
+
+       function isOwner(userId) {
+         return request.auth.uid == userId;
+       }
+
+       function isExistingOwner(userId) {
+         return isOwner(userId) && resource != null;
+       }
+
+       //get and list operations
+       allow get: if isOwner(userId);
+       allow list: if isOwner(userId);
+
+       //write operations
+       allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+       allow delete: if isExistingOwner(userId);
+     }
   }
 }
