@@ -42,23 +42,31 @@ export default function DashboardLayout({
   const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.replace('/login');
+    }
+    
     async function fetchProfile() {
       if (user) {
         setProfileLoading(true);
         const profile = await getUserProfile(db, user.uid);
         setUserProfile(profile);
-        if (profile && !profile.consent) {
-          router.replace('/consent');
-        }
         setProfileLoading(false);
       }
     }
-    if (!isUserLoading && user) {
+    
+    if (user) {
       fetchProfile();
-    } else if (!isUserLoading && !user) {
-      router.replace('/login');
     }
+
   }, [user, isUserLoading, router, db]);
+
+  useEffect(() => {
+    if (userProfile && !userProfile.consent) {
+      router.replace('/consent');
+    }
+  }, [userProfile, router]);
+
 
   const handleLogout = async () => {
     if (auth) {
@@ -69,8 +77,16 @@ export default function DashboardLayout({
   
   const isLoading = isUserLoading || profileLoading;
 
-  if (isLoading || !user || !userProfile || !userProfile.consent) {
+  if (isLoading || !userProfile) {
     return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+  
+  if (!userProfile.consent) {
+     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
@@ -97,12 +113,12 @@ export default function DashboardLayout({
                   </Button>
               </SidebarFooter>
           </Sidebar>
-          <SidebarInset>
+          <div className="flex flex-col w-full">
               <Header />
               <main className="flex-1 p-4 sm:p-6 lg:p-8">
                   {children}
               </main>
-          </SidebarInset>
+          </div>
       </SidebarProvider>
     </DashboardContext.Provider>
   );
