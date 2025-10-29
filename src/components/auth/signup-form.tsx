@@ -50,6 +50,10 @@ export function SignupForm() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       await createUserProfile(userCredential.user, values.name);
+      toast({
+        title: 'Account Created!',
+        description: "We're redirecting you now.",
+      });
       router.push('/consent');
     } catch (error: any) {
       const authError = error as AuthError;
@@ -77,6 +81,10 @@ export function SignupForm() {
     try {
       const userCredential = await signInWithPopup(auth, provider);
       await createUserProfile(userCredential.user, userCredential.user.displayName || 'New User');
+      toast({
+        title: 'Account Created!',
+        description: "We're redirecting you now.",
+      });
       router.push('/consent');
     } catch (error: any) {
       toast({

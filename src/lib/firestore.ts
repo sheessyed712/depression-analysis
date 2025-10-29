@@ -14,7 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { getSdks } from '@/firebase';
+import { getSdks, setDocumentNonBlocking } from '@/firebase';
 import type { UserProfile, AnalysisResult, Alert } from '@/lib/types';
 
 // This is a hack to get the firestore instance on the server side.
@@ -22,7 +22,7 @@ import type { UserProfile, AnalysisResult, Alert } from '@/lib/types';
 const { firestore: db } = getSdks(undefined as any);
 
 
-export async function createUserProfile(user: User, name: string): Promise<void> {
+export function createUserProfile(user: User, name: string): void {
   const userRef = doc(db, 'users', user.uid);
   const userProfileData: Omit<UserProfile, 'createdAt'> & { createdAt: any } = {
     uid: user.uid,
@@ -32,7 +32,8 @@ export async function createUserProfile(user: User, name: string): Promise<void>
     consent: false,
     createdAt: serverTimestamp(),
   };
-  await setDoc(userRef, userProfileData);
+  // Use non-blocking write to allow optimistic UI updates and surface permission errors
+  setDocumentNonBlocking(userRef, userProfileData, { merge: false });
 }
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
@@ -78,7 +79,7 @@ export async function getAnalysisHistory(userId: string): Promise<AnalysisResult
 
 export async function getLatestAnalysis(userId: string): Promise<AnalysisResult | null> {
     const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
-    const q = query(analysisCollectionref, orderBy('createdAt', 'desc'), limit(1));
+    const q = query(analysisCollectionRef, orderBy('createdAt', 'desc'), limit(1));
     const querySnapshot = await getDocs(q);
     if (!querySnapshot.empty) {
         const doc = querySnapshot.docs[0];
