@@ -4,12 +4,12 @@ import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAl7Wb3_XQ1UQJmSdCzr6Sq14FpTJedA1s",
-  authDomain: "mindful-insights-studio.firebaseapp.com",
-  projectId: "mindful-insights-studio",
-  storageBucket: "mindful-insights-studio.appspot.com",
-  messagingSenderId: "1082512738733",
-  appId: "1:1082512738733:web:4e73c5b95ce70172428669",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
 // Initialize Firebase
