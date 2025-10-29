@@ -58,17 +58,20 @@ export async function updateUserConsent(db: Firestore, uid: string): Promise<voi
   await updateDoc(userRef, { consent: true });
 }
 
-export async function updateUserProfile(db: Firestore, uid: string, data: { name: string }): Promise<void> {
+export function updateUserProfile(db: Firestore, uid: string, data: { name: string }): void {
   const userRef = doc(db, 'users', uid);
-  await updateDoc(userRef, data).catch((error) => {
-    const permissionError = new FirestorePermissionError({
-        path: userRef.path,
-        operation: 'update',
-        requestResourceData: data,
+  
+  // Non-blocking update. We catch permission errors and emit them globally.
+  updateDoc(userRef, data)
+    .catch((error) => {
+      const permissionError = new FirestorePermissionError({
+          path: userRef.path,
+          operation: 'update',
+          requestResourceData: data,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      // Do not re-throw the original error to allow the custom one to be displayed.
     });
-    errorEmitter.emit('permission-error', permissionError);
-    throw error;
-  });
 }
 
 export async function saveAnalysisResult(db: Firestore, userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<string> {
