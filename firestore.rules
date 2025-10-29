@@ -1,0 +1,138 @@
+/**
+ * @fileoverview Firestore Security Rules for the application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model.  Each user can only access their own data.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, ensuring clear ownership.
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/analyses/{analysisId}: Stores mental health analysis results for each user.
+ * - /users/{userId}/alerts/{alertId}: Stores alerts triggered by high-risk analysis scores.
+ *
+ * Key Security Decisions:
+ * - Users can only create, read, update, and delete their own data.
+ * - Listing all users is disallowed.
+ * - No public data collections exist in this prototype. All content is private to the user.
+ *
+ * Denormalization for Authorization:
+ * The data structure denormalizes the user ID by nesting data under /users/{userId}, eliminating the need for `get()` calls to verify ownership. The `userId` is present in the path.
+ *
+ * Structural Segregation:
+ * Private user data is stored under user-specific paths to ensure secure list operations and prevent the need for filtering based on document content.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Ensures the user is signed in.
+     * @return {boolean} True if the user is signed in, false otherwise.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner of the resource.
+     * @param {string} userId The user ID to compare against the request's auth UID.
+     * @return {boolean} True if the request is made by the owner, false otherwise.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner of an existing resource.
+     * @param {string} userId The user ID to compare against the resource's data and the request's auth UID.
+     * @return {boolean} True if the request is made by the owner and the resource exists, false otherwise.
+     */
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Rules for the /users/{userId} collection.
+     * @path /users/{userId}
+     * @allow (create) User with ID 'user123' can create their profile.
+     *   - Request: auth.uid = 'user123', resource.data.id = 'user123'
+     * @allow (get) User with ID 'user123' can get their profile.
+     *   - Request: auth.uid = 'user123'
+     * @allow (update) User with ID 'user123' can update their profile.
+     *   - Request: auth.uid = 'user123'
+     * @allow (delete) User with ID 'user123' can delete their profile.
+     *   - Request: auth.uid = 'user123'
+     * @deny (create) User with ID 'user123' cannot create a profile with a different ID ('user456').
+     *   - Request: auth.uid = 'user123', resource.data.id = 'user456'
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     */
+    match /users/{userId} {
+      // Only the user can create their own profile, and the ID must match the path.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      // Only the user can get their own profile.
+      allow get: if isOwner(userId);
+      // Only the user can list their own profile.  This is unusual and likely an error, so deny it.
+      allow list: if false;
+      // Only the user can update their own profile, and the ID must not change.
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      // Only the user can delete their own profile.
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/analyses/{analysisId} collection.
+     * @path /users/{userId}/analyses/{analysisId}
+     * @allow (create) User with ID 'user123' can create a new analysis entry.
+     *   - Request: auth.uid = 'user123', resource.data.userId = 'user123'
+     * @allow (get) User with ID 'user123' can get their analysis entry.
+     *   - Request: auth.uid = 'user123'
+     * @allow (update) User with ID 'user123' can update their analysis entry.
+     *   - Request: auth.uid = 'user123'
+     * @allow (delete) User with ID 'user123' can delete their analysis entry.
+     *   - Request: auth.uid = 'user123'
+     * @deny (create) User with ID 'user123' cannot create an analysis entry for a different user ('user456').
+     *   - Request: auth.uid = 'user123', resource.data.userId = 'user456'
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     */
+    match /users/{userId}/analyses/{analysisId} {
+      // Only the owner can create an analysis entry, and the userId must match the path.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      // Only the owner can get their analysis entry.
+      allow get: if isOwner(userId);
+      // Only the owner can list their analysis entries.
+      allow list: if isOwner(userId);
+      // Only the owner can update their own analysis entry.
+      allow update: if isExistingOwner(userId);
+      // Only the owner can delete their analysis entry.
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/alerts/{alertId} collection.
+     * @path /users/{userId}/alerts/{alertId}
+     * @allow (create) User with ID 'user123' can create a new alert.
+     *   - Request: auth.uid = 'user123', resource.data.userId = 'user123'
+     * @allow (get) User with ID 'user123' can get their alert.
+     *   - Request: auth.uid = 'user123'
+     * @allow (update) User with ID 'user123' can update their alert.
+     *   - Request: auth.uid = 'user123'
+     * @allow (delete) User with ID 'user123' can delete their alert.
+     *   - Request: auth.uid = 'user123'
+     * @deny (create) User with ID 'user123' cannot create an alert for a different user ('user456').
+     *   - Request: auth.uid = 'user123', resource.data.userId = 'user456'
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     */
+    match /users/{userId}/alerts/{alertId} {
+      // Only the owner can create an alert, and the userId must match the path.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      // Only the owner can get their alert.
+      allow get: if isOwner(userId);
+      // Only the owner can list their alerts.
+      allow list: if isOwner(userId);
+      // Only the owner can update their own alert.
+      allow update: if isExistingOwner(userId);
+      // Only the owner can delete their alert.
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
