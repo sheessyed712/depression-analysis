@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useUser, useFirestore } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { LogOut, Settings } from 'lucide-react';
 import Link from 'next/link';
@@ -22,18 +22,19 @@ import { getUserProfile } from '@/lib/firestore';
 export function UserNav() {
   const { user } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
   const router = useRouter();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     async function fetchProfile() {
       if (user) {
-        const profile = await getUserProfile(user.uid);
+        const profile = await getUserProfile(db, user.uid);
         setUserProfile(profile);
       }
     }
     fetchProfile();
-  }, [user]);
+  }, [user, db]);
 
   const handleLogout = async () => {
     if (auth) {
@@ -56,7 +57,7 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-8 w-8">
-            <AvatarImage src={userProfile?.photoURL || ''} alt={userProfile?.name || ''} />
+            <AvatarImage src={user?.photoURL || ''} alt={userProfile?.name || ''} />
             <AvatarFallback>{getInitials(userProfile?.name)}</AvatarFallback>
           </Avatar>
         </Button>

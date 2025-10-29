@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useAuth } from '@/firebase';
 import { getUserProfile } from '@/lib/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
@@ -13,7 +13,6 @@ import { Header } from '@/components/dashboard/header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
-import { useAuth } from '@/firebase';
 import { useState } from 'react';
 
 export default function DashboardLayout({
@@ -23,6 +22,7 @@ export default function DashboardLayout({
 }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
   const router = useRouter();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -31,7 +31,7 @@ export default function DashboardLayout({
     async function fetchProfile() {
       if (user) {
         setProfileLoading(true);
-        const profile = await getUserProfile(user.uid);
+        const profile = await getUserProfile(db, user.uid);
         setUserProfile(profile);
         if (profile && !profile.consent) {
           router.replace('/consent');
@@ -44,7 +44,7 @@ export default function DashboardLayout({
     } else if (!isUserLoading && !user) {
       router.replace('/login');
     }
-  }, [user, isUserLoading, router]);
+  }, [user, isUserLoading, router, db]);
 
   const handleLogout = async () => {
     if (auth) {

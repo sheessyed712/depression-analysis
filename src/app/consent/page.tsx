@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { updateUserConsent, getUserProfile } from '@/lib/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { Logo } from '@/components/logo';
 
 export default function ConsentPage() {
   const { user, isUserLoading } = useUser();
+  const db = useFirestore();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -21,7 +22,7 @@ export default function ConsentPage() {
     async function fetchProfile() {
       if (user) {
         setProfileLoading(true);
-        const profile = await getUserProfile(user.uid);
+        const profile = await getUserProfile(db, user.uid);
         setUserProfile(profile);
         if (profile?.consent) {
           router.replace('/dashboard');
@@ -34,13 +35,13 @@ export default function ConsentPage() {
     } else if (!isUserLoading && !user) {
       router.replace('/login');
     }
-  }, [user, isUserLoading, router]);
+  }, [user, isUserLoading, router, db]);
 
   const handleConsent = async () => {
     if (!user) return;
     setLoading(true);
     try {
-      await updateUserConsent(user.uid);
+      await updateUserConsent(db, user.uid);
       router.push('/dashboard');
     } catch (error) {
       console.error('Failed to update consent:', error);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { getLatestAnalysis, getUserProfile } from '@/lib/firestore';
 import type { AnalysisResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -16,6 +16,7 @@ import { Loader2 } from 'lucide-react';
 
 export default function DashboardPage() {
   const { user } = useUser();
+  const db = useFirestore();
   const [latestAnalysis, setLatestAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -27,9 +28,9 @@ export default function DashboardPage() {
       if (!user) return;
       try {
         setLoading(true);
-        const profile = await getUserProfile(user.uid);
+        const profile = await getUserProfile(db, user.uid);
         setUserName(profile?.name?.split(' ')[0] || 'User');
-        const result = await getLatestAnalysis(user.uid);
+        const result = await getLatestAnalysis(db, user.uid);
         setLatestAnalysis(result);
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
@@ -38,7 +39,7 @@ export default function DashboardPage() {
       }
     }
     fetchData();
-  }, [user]);
+  }, [user, db]);
 
   const handleRequestReview = async () => {
     if (!user || !latestAnalysis) return;

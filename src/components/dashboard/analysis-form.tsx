@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ export function AnalysisForm() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ContentType>('text');
   const { user } = useUser();
+  const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -78,7 +79,7 @@ export function AnalysisForm() {
       }
 
       const analysisResult = await analyzeUserContent({ contentType, content });
-      await saveAnalysisResult(user.uid, { ...analysisResult, contentType, content: originalContent });
+      await saveAnalysisResult(db, user.uid, { ...analysisResult, contentType, content: originalContent });
 
       toast({
         title: 'Analysis Complete',

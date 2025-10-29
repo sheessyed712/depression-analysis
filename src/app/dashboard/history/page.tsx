@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { getAnalysisHistory } from '@/lib/firestore';
 import type { AnalysisResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { HistoryList } from '@/components/dashboard/history-list';
 
 export default function HistoryPage() {
   const { user } = useUser();
+  const db = useFirestore();
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -18,7 +19,7 @@ export default function HistoryPage() {
     async function fetchHistory() {
       if (!user) return;
       try {
-        const results = await getAnalysisHistory(user.uid);
+        const results = await getAnalysisHistory(db, user.uid);
         setHistory(results);
       } catch (error) {
         console.error('Error fetching analysis history:', error);
@@ -27,7 +28,7 @@ export default function HistoryPage() {
       }
     }
     fetchHistory();
-  }, [user]);
+  }, [user, db]);
 
   return (
     <div className="space-y-6">

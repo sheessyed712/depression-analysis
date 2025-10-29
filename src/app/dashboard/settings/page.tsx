@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useUser, useAuth } from '@/firebase';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import { Loader2 } from 'lucide-react';
 export default function SettingsPage() {
   const { user } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -34,18 +35,18 @@ export default function SettingsPage() {
   useEffect(() => {
     async function fetchProfile() {
       if (user) {
-        const profile = await getUserProfile(user.uid);
+        const profile = await getUserProfile(db, user.uid);
         setUserProfile(profile);
       }
     }
     fetchProfile();
-  }, [user]);
+  }, [user, db]);
 
   const handleDeleteData = async () => {
     if (!user || !auth) return;
     setLoading(true);
     try {
-      await deleteUserData(user.uid);
+      await deleteUserData(db, user.uid);
       await auth.signOut();
       toast({
         title: 'Data Deleted',
