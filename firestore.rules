@@ -2,35 +2,34 @@
  * @fileoverview Firestore Security Rules for the mental-health-analysis application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Each user has complete control over their own data (profile, analyses, and alerts),
- * and no other user or unauthenticated client can access that data.
+ * This ruleset enforces a strict user-ownership model. Each user has full control over their own data (profile, analyses, and alerts),
+ * and no access to other users' data. Data access is primarily secured through path-based ownership.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile information. The {userId} must match the authenticated user's UID.
- * - /users/{userId}/analyses/{analysisId}: Stores analysis results for a specific user.
- * - /users/{userId}/alerts/{alertId}: Stores alerts triggered by high-risk analysis scores for a specific user.
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/analyses/{analysisId}: Stores analysis results for each user.
+ * - /users/{userId}/alerts/{alertId}: Stores alerts triggered by high-risk analysis scores.
  *
  * Key Security Decisions:
- * - Users can only access their own profile and associated data.
- * - Data validation is relaxed during the prototyping phase, focusing on ownership and relationship integrity.
- * - No public listing of user-specific data is allowed.
+ * - Users can only create, read, update, and delete their own profiles.
+ * - Users can only create, read, update, and delete their own analysis entries.
+ * - Users can only create, read, update, and delete their own alerts.
+ * - Listing other users' documents is explicitly disallowed in all cases, preventing unauthorized data discovery.
  *
  * Denormalization for Authorization:
- * The data model leverages path-based authorization, where the user ID is embedded in the document path.
- * This allows for efficient security rules that directly check the path against the authenticated user's UID, avoiding costly `get()` calls.
+ * - The `userId` is present both in the path and within the `Analysis` and `Alert` documents, enabling efficient authorization checks without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profiles. Users can only read and write their own profile data.
+     * @description Manages user profiles. Only the authenticated user can read and write their own profile.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user with matching {userId} can create their profile.
-     * @allow (get, update, delete) - Authenticated user with matching {userId} can read and modify their profile.
-     * @deny (create) - Authenticated user cannot create a profile for a different {userId}.
-     * @deny (get, update, delete) - Authenticated user cannot read or modify another user's profile.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) - Authenticated user with matching userId can create their profile.
+     * @allow (get, update, delete) - Authenticated user with matching userId can read, update, and delete their profile.
+     * @deny (create, get, update, delete) - Any other user attempting to access this profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       function isSignedIn() {
@@ -42,25 +41,23 @@ service cloud.firestore {
       }
 
       function isExistingOwner(userId) {
-          return isSignedIn() && isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId));
+        return isOwner(userId) && resource != null;
       }
 
       allow get: if isOwner(userId);
-      allow list: if false; // User listing is not permitted.
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to analysis results for a specific user.
+     * @description Manages analysis entries for each user. Only the authenticated user can read and write their own analysis entries.
      * @path /users/{userId}/analyses/{analysisId}
-     * @allow (create) - Authenticated user with matching {userId} can create analysis results.
-     * @allow (get, update, delete) - Authenticated user with matching {userId} can read and modify their own analysis results.
-     * @deny (create) - Authenticated user cannot create analysis results for a different {userId}.
-     * @deny (get, update, delete) - Authenticated user cannot read or modify another user's analysis results.
-     * @principle Enforces document ownership for all operations on analysis results.
+     * @allow (create) - Authenticated user with matching userId can create an analysis entry.
+     * @allow (get, update, delete) - Authenticated user with matching userId can read, update, and delete their analysis entries.
+     * @deny (create, get, update, delete) - Any other user attempting to access this analysis entry.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/analyses/{analysisId} {
       function isSignedIn() {
@@ -71,26 +68,23 @@ service cloud.firestore {
         return request.auth.uid == userId;
       }
 
-        function isExistingOwner(userId) {
-          return isSignedIn() && isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId)/analyses/$(analysisId));
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
       }
-
       allow get: if isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to alerts for a specific user.
+     * @description Manages alerts triggered by high-risk analysis scores. Only the authenticated user can read and write their own alerts.
      * @path /users/{userId}/alerts/{alertId}
-     * @allow (create) - Authenticated user with matching {userId} can create alerts.
-     * @allow (get, update, delete) - Authenticated user with matching {userId} can read and modify their own alerts.
-     * @deny (create) - Authenticated user cannot create alerts for a different {userId}.
-     * @deny (get, update, delete) - Authenticated user cannot read or modify another user's alerts.
-     * @principle Enforces document ownership for all operations on alerts.
+     * @allow (create) - Authenticated user with matching userId can create an alert.
+     * @allow (get, update, delete) - Authenticated user with matching userId can read, update, and delete their alerts.
+     * @deny (create, get, update, delete) - Any other user attempting to access this alert.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/alerts/{alertId} {
       function isSignedIn() {
@@ -101,15 +95,13 @@ service cloud.firestore {
         return request.auth.uid == userId;
       }
 
-        function isExistingOwner(userId) {
-          return isSignedIn() && isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId)/alerts/$(alertId));
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
       }
-
       allow get: if isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
     }
   }

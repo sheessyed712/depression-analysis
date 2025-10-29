@@ -17,7 +17,7 @@ import {
   Firestore,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { setDocumentNonBlocking } from '@/firebase';
+import { setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import type { UserProfile, AnalysisResult, Alert } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -61,20 +61,10 @@ export async function updateUserConsent(db: Firestore, uid: string): Promise<voi
 export function updateUserProfile(db: Firestore, uid: string, data: { name: string }): void {
   const userRef = doc(db, 'users', uid);
   
-  // Non-blocking update. We catch permission errors and emit them globally.
-  updateDoc(userRef, data)
-    .catch((error) => {
-      const permissionError = new FirestorePermissionError({
-          path: userRef.path,
-          operation: 'update',
-          requestResourceData: data,
-      });
-      errorEmitter.emit('permission-error', permissionError);
-      // Do not re-throw the original error to allow the custom one to be displayed.
-    });
+  updateDocumentNonBlocking(userRef, data);
 }
 
-export async function saveAnalysisResult(db: Firestore, userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<string> {
+export async function saveAnalysisResult(db: Firestore, userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<void> {
   const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
   const analysisData = {
     ...result,
@@ -82,24 +72,14 @@ export async function saveAnalysisResult(db: Firestore, userId: string, result: 
     createdAt: serverTimestamp(),
   };
 
-  try {
-    const docRef = await addDoc(analysisCollectionRef, analysisData);
+  const docRefPromise = addDocumentNonBlocking(analysisCollectionRef, analysisData);
 
-    if (result.score > 80) {
-      await flagHighRisk(db, userId, result.score);
-    }
-    
-    return docRef.id;
-  } catch (error) {
-    const permissionError = new FirestorePermissionError({
-      path: analysisCollectionRef.path,
-      operation: 'create',
-      requestResourceData: analysisData,
-    });
-    errorEmitter.emit('permission-error', permissionError);
-    // We are re-throwing the original error so the UI can handle the loading state
-    throw error;
+  if (result.score > 80) {
+    flagHighRisk(db, userId, result.score);
   }
+  
+  // We don't await the promise here, allowing the UI to proceed.
+  // Errors are handled by the non-blocking function.
 }
 
 export async function getAnalysisHistory(db: Firestore, userId: string): Promise<AnalysisResult[]> {
@@ -132,22 +112,14 @@ export async function getLatestAnalysis(db: Firestore, userId: string): Promise<
     return null;
 }
 
-export async function flagHighRisk(db: Firestore, userId: string, score: number): Promise<void> {
+export function flagHighRisk(db: Firestore, userId: string, score: number): void {
   const alertRef = doc(db, 'users', userId, 'alerts', 'latest');
   const alertData: Omit<Alert, 'id' | 'updatedAt' | 'userId'> & { updatedAt: any } = {
     latestScore: score,
     status: 'critical',
     updatedAt: serverTimestamp(),
   };
-  await setDoc(alertRef, alertData, { merge: true }).catch((error) => {
-    const permissionError = new FirestorePermissionError({
-      path: alertRef.path,
-      operation: 'update',
-      requestResourceData: alertData,
-    });
-    errorEmitter.emit('permission-error', permissionError);
-    throw error;
-  });
+  setDocumentNonBlocking(alertRef, alertData, { merge: true });
 }
 
 export async function deleteUserData(db: Firestore, userId: string): Promise<void> {
