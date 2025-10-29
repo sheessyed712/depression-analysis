@@ -17,7 +17,7 @@ import {
   Firestore,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { setDocumentNonBlocking } from '@/firebase';
 import type { UserProfile, AnalysisResult, Alert } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
