@@ -2,7 +2,9 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/contexts/auth-context';
+import { useUser } from '@/firebase';
+import { getUserProfile } from '@/lib/firestore';
+import type { UserProfile } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarInset, SidebarFooter } from '@/components/ui/sidebar';
 import { SidebarNav } from '@/components/dashboard/sidebar-nav';
@@ -11,32 +13,49 @@ import { Header } from '@/components/dashboard/header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
-import { auth } from '@/lib/firebase';
+import { useAuth } from '@/firebase';
+import { useState } from 'react';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { user, userProfile, loading } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
   const router = useRouter();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
-    if (!loading) {
-      if (!user) {
-        router.replace('/login');
-      } else if (user && !userProfile?.consent) {
-        router.replace('/consent');
+    async function fetchProfile() {
+      if (user) {
+        setProfileLoading(true);
+        const profile = await getUserProfile(user.uid);
+        setUserProfile(profile);
+        if (profile && !profile.consent) {
+          router.replace('/consent');
+        }
+        setProfileLoading(false);
       }
     }
-  }, [user, userProfile, loading, router]);
+    if (!isUserLoading && user) {
+      fetchProfile();
+    } else if (!isUserLoading && !user) {
+      router.replace('/login');
+    }
+  }, [user, isUserLoading, router]);
 
   const handleLogout = async () => {
-    await auth.signOut();
+    if (auth) {
+      await auth.signOut();
+    }
     router.push('/login');
   };
+  
+  const isLoading = isUserLoading || profileLoading;
 
-  if (loading || !user || !userProfile?.consent) {
+  if (isLoading || !user || !userProfile?.consent) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin" />

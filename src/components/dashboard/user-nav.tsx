@@ -11,18 +11,34 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useAuth } from '@/contexts/auth-context';
-import { auth } from '@/lib/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { LogOut, Settings } from 'lucide-react';
 import Link from 'next/link';
+import { useState, useEffect } from 'react';
+import type { UserProfile } from '@/lib/types';
+import { getUserProfile } from '@/lib/firestore';
 
 export function UserNav() {
-  const { user, userProfile } = useAuth();
+  const { user } = useUser();
+  const auth = useAuth();
   const router = useRouter();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    async function fetchProfile() {
+      if (user) {
+        const profile = await getUserProfile(user.uid);
+        setUserProfile(profile);
+      }
+    }
+    fetchProfile();
+  }, [user]);
 
   const handleLogout = async () => {
-    await auth.signOut();
+    if (auth) {
+      await auth.signOut();
+    }
     router.push('/login');
   };
 

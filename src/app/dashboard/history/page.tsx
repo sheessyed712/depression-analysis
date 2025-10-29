@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useAuth } from '@/contexts/auth-context';
+import { useUser } from '@/firebase';
 import { getAnalysisHistory } from '@/lib/firestore';
 import type { AnalysisResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,7 +10,7 @@ import { TrendsChart } from '@/components/dashboard/trends-chart';
 import { HistoryList } from '@/components/dashboard/history-list';
 
 export default function HistoryPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [loading, setLoading] = useState(true);
 

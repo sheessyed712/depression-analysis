@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useAuth } from '@/contexts/auth-context';
+import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -26,7 +26,7 @@ const formSchema = z.object({
 export function AnalysisForm() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ContentType>('text');
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
   const router = useRouter();
 

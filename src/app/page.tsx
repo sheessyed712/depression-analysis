@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Logo } from '@/components/logo';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
-import { useAuth } from '@/contexts/auth-context';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 
 export default function Home() {
   const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-image');
-  const { user } = useAuth();
+  const { user } = useUser();
   const router = useRouter();
 
   if (user) {

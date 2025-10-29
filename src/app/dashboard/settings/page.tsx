@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useAuth } from '@/contexts/auth-context';
+import { useState, useEffect } from 'react';
+import { useUser, useAuth } from '@/firebase';
+import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -18,19 +19,30 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { deleteUserData } from '@/lib/firestore';
-import { auth } from '@/lib/firebase';
+import { deleteUserData, getUserProfile } from '@/lib/firestore';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { user, userProfile } = useAuth();
+  const { user } = useUser();
+  const auth = useAuth();
   const { toast } = useToast();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    async function fetchProfile() {
+      if (user) {
+        const profile = await getUserProfile(user.uid);
+        setUserProfile(profile);
+      }
+    }
+    fetchProfile();
+  }, [user]);
 
   const handleDeleteData = async () => {
-    if (!user) return;
+    if (!user || !auth) return;
     setLoading(true);
     try {
       await deleteUserData(user.uid);

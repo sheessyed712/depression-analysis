@@ -6,7 +6,6 @@ import {
   collection,
   addDoc,
   query,
-  where,
   getDocs,
   orderBy,
   limit,
@@ -15,8 +14,13 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '@/lib/firebase';
+import { getSdks } from '@/firebase';
 import type { UserProfile, AnalysisResult, Alert } from '@/lib/types';
+
+// This is a hack to get the firestore instance on the server side.
+// The SDKs are initialized on the client, but this file is also used by server components.
+const { firestore: db } = getSdks(undefined as any);
+
 
 export async function createUserProfile(user: User, name: string): Promise<void> {
   const userRef = doc(db, 'users', user.uid);
@@ -35,7 +39,11 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const userRef = doc(db, 'users', uid);
   const docSnap = await getDoc(userRef);
   if (docSnap.exists()) {
-    return docSnap.data() as UserProfile;
+    const data = docSnap.data();
+    return {
+      ...data,
+      createdAt: data.createdAt.toDate() // Convert Firestore Timestamp to Date
+    } as UserProfile;
   }
   return null;
 }
@@ -46,7 +54,7 @@ export async function updateUserConsent(uid: string): Promise<void> {
 }
 
 export async function saveAnalysisResult(userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<string> {
-  const analysisCollectionRef = collection(db, 'analysis', userId, 'results');
+  const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
   const analysisData = {
     ...result,
     userId,
@@ -62,15 +70,15 @@ export async function saveAnalysisResult(userId: string, result: Omit<AnalysisRe
 }
 
 export async function getAnalysisHistory(userId: string): Promise<AnalysisResult[]> {
-  const analysisCollectionRef = collection(db, 'analysis', userId, 'results');
+  const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
   const q = query(analysisCollectionRef, orderBy('createdAt', 'desc'));
   const querySnapshot = await getDocs(q);
   return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AnalysisResult));
 }
 
 export async function getLatestAnalysis(userId: string): Promise<AnalysisResult | null> {
-    const analysisCollectionRef = collection(db, 'analysis', userId, 'results');
-    const q = query(analysisCollectionRef, orderBy('createdAt', 'desc'), limit(1));
+    const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
+    const q = query(analysisCollectionref, orderBy('createdAt', 'desc'), limit(1));
     const querySnapshot = await getDocs(q);
     if (!querySnapshot.empty) {
         const doc = querySnapshot.docs[0];
@@ -80,8 +88,8 @@ export async function getLatestAnalysis(userId: string): Promise<AnalysisResult 
 }
 
 export async function flagHighRisk(userId: string, score: number): Promise<void> {
-  const alertRef = doc(db, 'alerts', userId);
-  const alertData: Omit<Alert, 'updatedAt'> & { updatedAt: any } = {
+  const alertRef = doc(db, 'users', userId, 'alerts', 'latest');
+  const alertData: Omit<Alert, 'id' | 'updatedAt' | 'userId'> & { updatedAt: any } = {
     latestScore: score,
     status: 'critical',
     updatedAt: serverTimestamp(),
@@ -97,7 +105,7 @@ export async function deleteUserData(userId: string): Promise<void> {
   batch.delete(userRef);
 
   // Delete analysis results
-  const analysisCollectionRef = collection(db, 'analysis', userId, 'results');
+  const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
   const analysisQuery = query(analysisCollectionRef);
   const analysisSnapshot = await getDocs(analysisQuery);
   analysisSnapshot.forEach(doc => {
@@ -105,7 +113,7 @@ export async function deleteUserData(userId: string): Promise<void> {
   });
   
   // Delete alerts
-  const alertRef = doc(db, 'alerts', userId);
+  const alertRef = doc(db, 'users', userId, 'alerts', 'latest');
   batch.delete(alertRef);
 
   await batch.commit();

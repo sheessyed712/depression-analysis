@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useAuth } from '@/contexts/auth-context';
-import { getLatestAnalysis } from '@/lib/firestore';
+import { useUser } from '@/firebase';
+import { getLatestAnalysis, getUserProfile } from '@/lib/firestore';
 import type { AnalysisResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,27 +12,32 @@ import Link from 'next/link';
 import { ArrowRight, FileQuestion } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { requestClinicianReview } from '@/app/actions';
+import { Loader2 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const [latestAnalysis, setLatestAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviewLoading, setReviewLoading] = useState(false);
   const { toast } = useToast();
+  const [userName, setUserName] = useState('');
 
   useEffect(() => {
-    async function fetchLatestAnalysis() {
+    async function fetchData() {
       if (!user) return;
       try {
+        setLoading(true);
+        const profile = await getUserProfile(user.uid);
+        setUserName(profile?.name?.split(' ')[0] || 'User');
         const result = await getLatestAnalysis(user.uid);
         setLatestAnalysis(result);
       } catch (error) {
-        console.error('Error fetching latest analysis:', error);
+        console.error('Error fetching dashboard data:', error);
       } finally {
         setLoading(false);
       }
     }
-    fetchLatestAnalysis();
+    fetchData();
   }, [user]);
 
   const handleRequestReview = async () => {
@@ -94,7 +99,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">{getGreeting()}, {user?.displayName?.split(' ')[0] || 'User'}!</h1>
+      <h1 className="text-3xl font-bold">{getGreeting()}, {userName}!</h1>
       
       {latestAnalysis ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
