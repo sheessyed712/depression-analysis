@@ -65,6 +65,7 @@ export default function SettingsPage() {
   const onSubmit = async (data: ProfileFormValues) => {
     if (!user) return;
     try {
+      // NOTE: We are only updating the name. Email updates require re-authentication.
       await updateUserProfile(db, user.uid, { name: data.name });
       toast({
         title: "Profile Updated",
@@ -140,7 +141,7 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Profile Information</CardTitle>
-              <CardDescription>Manage your personal account details. Your email address cannot be changed.</CardDescription>
+              <CardDescription>Manage your personal account details.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormField
@@ -163,7 +164,7 @@ export default function SettingsPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input {...field} readOnly disabled />
+                      <Input {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
