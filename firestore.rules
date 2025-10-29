@@ -1,65 +1,98 @@
+/**
+ * @fileoverview Firestore Security Rules for the mental-health-tracker application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user has a dedicated data tree under `/users/{userId}`.
+ * Only the authenticated user who owns the data can read or write to their respective data tree.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, which contains user profiles, analyses, and alerts.
+ * /users/{userId}
+ * /users/{userId}/analyses/{analysisId}
+ * /users/{userId}/alerts/{alertId}
+ *
+ * Key Security Decisions:
+ * - Users can only access their own data. Listing other users is not permitted.
+ * - Data integrity is maintained by validating the `userId` field on `create` operations to match the path.
+ * - The rules are designed to prevent filter-based listing, ensuring that only authorized data is ever returned to the client.
+ */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) - User with UID 'user_abc' can create their own profile at /users/user_abc if the document's `id` field matches their UID.
+     * @allow (get, update, delete) - User with UID 'user_abc' can read, update, or delete their own profile at /users/user_abc.
+     * @deny (create) - User with UID 'user_xyz' cannot create a profile at /users/user_abc.
+     * @deny (get, update, delete) - User with UID 'user_xyz' cannot read, update, or delete the profile at /users/user_abc.
+     * @principle Enforces document ownership for all operations.
+     */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isSignedIn() && isOwner(userId) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if isSignedIn() && isOwner(userId) && resource != null;
+    }
 
-        match /analyses/{analysisId} {
-          function isSignedIn() {
-            return request.auth != null;
-          }
+    /**
+     * @description Controls access to analysis documents nested under a user's profile.
+     * @path /users/{userId}/analyses/{analysisId}
+     * @allow (create) - User with UID 'user_abc' can create an analysis document under /users/user_abc/analyses/{analysisId} if the document's `userId` field matches their UID.
+     * @allow (get, list, update, delete) - User with UID 'user_abc' can read, list, update, or delete their own analysis documents under /users/user_abc/analyses/{analysisId}.
+     * @deny (create) - User with UID 'user_xyz' cannot create an analysis document under /users/user_abc/analyses/{analysisId}.
+     * @deny (get, list, update, delete) - User with UID 'user_xyz' cannot read, list, update, or delete analysis documents under /users/user_abc/analyses/{analysisId}.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/analyses/{analysisId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
 
-          function isOwner(userId) {
-            return request.auth.uid == userId;
-          }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-          function isExistingOwner(userId) {
-            return isOwner(userId) && resource != null;
-          }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isSignedIn() && isOwner(userId) && resource != null && request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && isOwner(userId) && resource != null;
+    }
 
-          allow get: if isSignedIn() && isOwner(userId);
-          allow list: if isSignedIn() && isOwner(userId);
-          allow create: if isSignedIn() && isOwner(userId);
-          allow update: if isSignedIn() && isExistingOwner(userId);
-          allow delete: if isSignedIn() && isExistingOwner(userId);
-        }
+    /**
+     * @description Controls access to alert documents nested under a user's profile.
+     * @path /users/{userId}/alerts/{alertId}
+     * @allow (create) - User with UID 'user_abc' can create an alert document under /users/user_abc/alerts/{alertId} if the document's `userId` field matches their UID.
+     * @allow (get, list, update, delete) - User with UID 'user_abc' can read, list, update, or delete their own alert documents under /users/user_abc/alerts/{alertId}.
+     * @deny (create) - User with UID 'user_xyz' cannot create an alert document under /users/user_abc/alerts/{alertId}.
+     * @deny (get, list, update, delete) - User with UID 'user_xyz' cannot read, list, update, or delete alert documents under /users/user_abc/alerts/{alertId}.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/alerts/{alertId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
 
-        match /alerts/{alertId} {
-          function isSignedIn() {
-            return request.auth != null;
-          }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-          function isOwner(userId) {
-            return request.auth.uid == userId;
-          }
-
-          function isExistingOwner(userId) {
-            return isOwner(userId) && resource != null;
-          }
-
-          allow get: if isSignedIn() && isOwner(userId);
-          allow list: if isSignedIn() && isOwner(userId);
-          allow create: if isSignedIn() && isOwner(userId);
-          allow update: if isSignedIn() && isExistingOwner(userId);
-          allow delete: if isSignedIn() && isExistingOwner(userId);
-        }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isSignedIn() && isOwner(userId) && resource != null && request.resource.data.userId == resource.data.userId;
+      allow delete: if isSignedIn() && isOwner(userId) && resource != null;
     }
   }
 }
