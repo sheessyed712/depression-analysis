@@ -58,7 +58,20 @@ export async function updateUserConsent(db: Firestore, uid: string): Promise<voi
   await updateDoc(userRef, { consent: true });
 }
 
-export async function saveAnalysisResult(db: Firestore, userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<string | undefined> {
+export async function updateUserProfile(db: Firestore, uid: string, data: { name: string }): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  await updateDoc(userRef, data).catch((error) => {
+    const permissionError = new FirestorePermissionError({
+        path: userRef.path,
+        operation: 'update',
+        requestResourceData: data,
+    });
+    errorEmitter.emit('permission-error', permissionError);
+    throw error;
+  });
+}
+
+export async function saveAnalysisResult(db: Firestore, userId: string, result: Omit<AnalysisResult, 'id' | 'createdAt' | 'userId'>): Promise<string> {
   const analysisCollectionRef = collection(db, 'users', userId, 'analyses');
   const analysisData = {
     ...result,

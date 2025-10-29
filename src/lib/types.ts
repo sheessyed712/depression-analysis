@@ -4,7 +4,7 @@ export interface UserProfile {
   uid: string;
   email: string | null;
   name: string | null;
-  photoURL: string | null;
+  photoURL?: string | null;
   consent: boolean;
   createdAt: Timestamp;
 }

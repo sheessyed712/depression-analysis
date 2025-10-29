@@ -3,10 +3,13 @@
 
 import { useState, useEffect } from 'react';
 import { useUser, useAuth, useFirestore } from '@/firebase';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,11 +22,18 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { deleteUserData } from '@/lib/firestore';
+import { deleteUserData, updateUserProfile } from '@/lib/firestore';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useDashboard } from '../layout';
-import type { UserProfile } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const profileFormSchema = z.object({
+  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
+  email: z.string().email(),
+});
+
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 export default function SettingsPage() {
   const { user } = useUser();
@@ -31,21 +41,48 @@ export default function SettingsPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   
-  // Safely get dashboard context
-  let dashboardContext;
-  try {
-    dashboardContext = useDashboard();
-  } catch (error) {
-    dashboardContext = { userProfile: null, profileLoading: true };
-  }
+  const { userProfile, profileLoading } = useDashboard();
+
+  const form = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+    },
+  });
+
+  useEffect(() => {
+    if (userProfile) {
+      form.reset({
+        name: userProfile.name || '',
+        email: userProfile.email || '',
+      });
+    }
+  }, [userProfile, form]);
   
-  const { userProfile, profileLoading } = dashboardContext;
+  const onSubmit = async (data: ProfileFormValues) => {
+    if (!user) return;
+    try {
+      await updateUserProfile(db, user.uid, { name: data.name });
+      toast({
+        title: "Profile Updated",
+        description: "Your name has been successfully updated.",
+      });
+      // Optionally, force a refresh of the profile data in the layout
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Update Failed",
+        description: "Could not update your profile. Please try again.",
+      });
+    }
+  };
 
   const handleDeleteData = async () => {
     if (!user || !auth) return;
-    setLoading(true);
+    setDeleteLoading(true);
     try {
       await deleteUserData(db, user.uid);
       await auth.signOut();
@@ -60,7 +97,7 @@ export default function SettingsPage() {
         title: 'Error Deleting Data',
         description: 'Could not delete your data. Please try again.',
       });
-      setLoading(false);
+      setDeleteLoading(false);
     }
   };
 
@@ -71,18 +108,21 @@ export default function SettingsPage() {
               <Card>
                   <CardHeader>
                       <CardTitle>Profile Information</CardTitle>
-                      <CardDescription>Your personal account details.</CardDescription>
+                      <CardDescription>Manage your personal account details.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                       <div className="space-y-2">
-                          <Label htmlFor="name">Name</Label>
-                          <Input id="name" readOnly />
+                          <Skeleton className="h-4 w-16" />
+                          <Skeleton className="h-10 w-full" />
                       </div>
                       <div className="space-y-2">
-                          <Label htmlFor="email">Email</Label>
-                          <Input id="email" readOnly />
+                          <Skeleton className="h-4 w-16" />
+                          <Skeleton className="h-10 w-full" />
                       </div>
                   </CardContent>
+                  <CardFooter>
+                      <Skeleton className="h-10 w-32" />
+                  </CardFooter>
               </Card>
           </div>
       )
@@ -92,22 +132,50 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Settings</h1>
       
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile Information</CardTitle>
-          <CardDescription>Your personal account details.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" value={userProfile?.name || ''} readOnly />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" value={userProfile?.email || ''} readOnly />
-          </div>
-        </CardContent>
-      </Card>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Profile Information</CardTitle>
+              <CardDescription>Manage your personal account details.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input {...field} readOnly disabled />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </CardFooter>
+          </Card>
+        </form>
+      </Form>
 
       <Card className="border-destructive">
         <CardHeader>
@@ -130,8 +198,8 @@ export default function SettingsPage() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteData} disabled={loading} className="bg-destructive hover:bg-destructive/90">
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <AlertDialogAction onClick={handleDeleteData} disabled={deleteLoading} className="bg-destructive hover:bg-destructive/90">
+                  {deleteLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Yes, delete my data
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -142,4 +210,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-
