@@ -49,9 +49,14 @@ export default function DashboardLayout({
     async function fetchProfile() {
       if (user) {
         setProfileLoading(true);
-        const profile = await getUserProfile(db, user.uid);
-        setUserProfile(profile);
-        setProfileLoading(false);
+        try {
+            const profile = await getUserProfile(db, user.uid);
+            setUserProfile(profile);
+        } catch (error) {
+            console.error("Failed to fetch user profile", error);
+        } finally {
+            setProfileLoading(false);
+        }
       }
     }
     
@@ -62,10 +67,10 @@ export default function DashboardLayout({
   }, [user, isUserLoading, router, db]);
 
   useEffect(() => {
-    if (userProfile && !userProfile.consent) {
+    if (!profileLoading && userProfile && !userProfile.consent) {
       router.replace('/consent');
     }
-  }, [userProfile, router]);
+  }, [userProfile, profileLoading, router]);
 
 
   const handleLogout = async () => {
@@ -77,16 +82,8 @@ export default function DashboardLayout({
   
   const isLoading = isUserLoading || profileLoading;
 
-  if (isLoading || !userProfile) {
+  if (isLoading || !userProfile || !userProfile.consent) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-  
-  if (!userProfile.consent) {
-     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
