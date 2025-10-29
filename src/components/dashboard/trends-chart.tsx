@@ -11,7 +11,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 
 interface TrendsChartProps {
@@ -38,7 +37,7 @@ export function TrendsChart({ data }: TrendsChartProps) {
         config={{
           score: {
             label: "Score",
-            color: "hsl(var(--accent))",
+            color: "hsl(var(--primary))",
           },
         }}
       >
@@ -66,14 +65,14 @@ export function TrendsChart({ data }: TrendsChartProps) {
             />
             <defs>
                 <linearGradient id="fillScore" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0.1}/>
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
                 </linearGradient>
             </defs>
             <Area
               type="monotone"
               dataKey="score"
-              stroke="hsl(var(--accent))"
+              stroke="hsl(var(--primary))"
               strokeWidth={2}
               fillOpacity={1}
               fill="url(#fillScore)"
