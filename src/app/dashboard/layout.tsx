@@ -1,19 +1,33 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, createContext, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useAuth } from '@/firebase';
 import { getUserProfile } from '@/lib/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
-import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarInset, SidebarFooter } from '@/components/ui/sidebar';
+import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarFooter } from '@/components/ui/sidebar';
 import { SidebarNav } from '@/components/dashboard/sidebar-nav';
 import { Logo } from '@/components/logo';
 import { Header } from '@/components/dashboard/header';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
-import { useState } from 'react';
+
+interface DashboardContextType {
+  userProfile: UserProfile | null;
+  profileLoading: boolean;
+}
+
+const DashboardContext = createContext<DashboardContextType | null>(null);
+
+export const useDashboard = () => {
+  const context = useContext(DashboardContext);
+  if (!context) {
+    throw new Error('useDashboard must be used within a DashboardLayout');
+  }
+  return context;
+};
 
 export default function DashboardLayout({
   children,
@@ -55,7 +69,7 @@ export default function DashboardLayout({
   
   const isLoading = isUserLoading || profileLoading;
 
-  if (isLoading || !user || !userProfile?.consent) {
+  if (isLoading || !user || !userProfile || !userProfile.consent) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -64,30 +78,32 @@ export default function DashboardLayout({
   }
 
   return (
-    <SidebarProvider>
-        <Sidebar>
-            <SidebarHeader>
-                <Link href="/dashboard" className="flex items-center gap-2 px-2">
-                  <Logo className="h-8 w-8 text-primary" />
-                  <span className="text-lg font-bold">Mindful Insights</span>
-                </Link>
-            </SidebarHeader>
-            <SidebarContent>
-                <SidebarNav />
-            </SidebarContent>
-            <SidebarFooter>
-                <Button variant="ghost" className="w-full justify-start gap-2" onClick={handleLogout}>
-                    <LogOut className="h-4 w-4" />
-                    <span>Log Out</span>
-                </Button>
-            </SidebarFooter>
-        </Sidebar>
-        <SidebarInset>
-            <Header />
-            <main className="flex-1 p-4 sm:p-6 lg:p-8">
-                {children}
-            </main>
-        </SidebarInset>
-    </SidebarProvider>
+    <DashboardContext.Provider value={{ userProfile, profileLoading }}>
+      <SidebarProvider>
+          <Sidebar>
+              <SidebarHeader>
+                  <Link href="/dashboard" className="flex items-center gap-2 px-2">
+                    <Logo className="h-8 w-8 text-primary" />
+                    <span className="text-lg font-bold">Mindful Insights</span>
+                  </Link>
+              </SidebarHeader>
+              <SidebarContent>
+                  <SidebarNav />
+              </SidebarContent>
+              <SidebarFooter>
+                  <Button variant="ghost" className="w-full justify-start gap-2" onClick={handleLogout}>
+                      <LogOut className="h-4 w-4" />
+                      <span>Log Out</span>
+                  </Button>
+              </SidebarFooter>
+          </Sidebar>
+          <SidebarInset>
+              <Header />
+              <main className="flex-1 p-4 sm:p-6 lg:p-8">
+                  {children}
+              </main>
+          </SidebarInset>
+      </SidebarProvider>
+    </DashboardContext.Provider>
   );
 }

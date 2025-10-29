@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser, useFirestore } from '@/firebase';
-import { getLatestAnalysis, getUserProfile } from '@/lib/firestore';
+import { getLatestAnalysis } from '@/lib/firestore';
 import type { AnalysisResult } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,23 +13,24 @@ import { ArrowRight, FileQuestion } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { requestClinicianReview } from '@/app/actions';
 import { Loader2 } from 'lucide-react';
+import { useDashboard } from './layout';
 
 export default function DashboardPage() {
   const { user } = useUser();
+  const { userProfile } = useDashboard();
   const db = useFirestore();
   const [latestAnalysis, setLatestAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviewLoading, setReviewLoading] = useState(false);
   const { toast } = useToast();
-  const [userName, setUserName] = useState('');
+  
+  const userName = userProfile?.name?.split(' ')[0] || 'User';
 
   useEffect(() => {
     async function fetchData() {
       if (!user) return;
       try {
         setLoading(true);
-        const profile = await getUserProfile(db, user.uid);
-        setUserName(profile?.name?.split(' ')[0] || 'User');
         const result = await getLatestAnalysis(db, user.uid);
         setLatestAnalysis(result);
       } catch (error) {
