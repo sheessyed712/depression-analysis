@@ -34,12 +34,13 @@ const prompt = ai.definePrompt({
   name: 'analyzeUserContentPrompt',
   input: {schema: AnalyzeUserContentInputSchema},
   output: {schema: AnalyzeUserContentOutputSchema},
-  prompt: `You are a clinical research assistant AI. Analyze the following user content to detect signs of depression or mental distress. Return a JSON with the following keys: score (a number between 0-100), category (one of None, Mild, Moderate, or Severe), confidence (a number between 0 and 1), explanation (a short explanation of the analysis), and recommendation (a recommendation based on the analysis). Content type: {{{contentType}}} Content: {{#ifEquals contentType \"text\"}}{{{content}}}{{#else}}{{{media url=content}}}{{/ifEquals}}`,
+  prompt: `You are a clinical research assistant AI. Analyze the following user content to detect signs of depression or mental distress. Return a JSON with the following keys: score (a number between 0-100), category (one of None, Mild, Moderate, or Severe), confidence (a number between 0 and 1), explanation (a short explanation of the analysis), and recommendation (a recommendation based on the analysis). 
+
+Content type: {{{contentType}}}
+Content: 
+{{#if (eq contentType "text")}}{{content}}{{else}}{{media url=content}}{{/if}}`,
   templateHelpers: {
-    ifEquals: function (arg1: any, arg2: any, options: any) {
-      // @ts-ignore
-      return arg1 == arg2 ? options.fn(this) : options.inverse(this);
-    },
+    eq: (a: any, b: any) => a === b,
   },
 });
 
