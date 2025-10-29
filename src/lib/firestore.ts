@@ -41,7 +41,7 @@ export async function getUserProfile(db: Firestore, uid: string): Promise<UserPr
   if (docSnap.exists()) {
     const data = docSnap.data();
     // Firestore Timestamps need to be converted to JS Date objects for serialization
-    const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date();
+    const createdAt = data.createdAt instanceof Timestamp ? data.createdAt : Timestamp.now();
 
     return {
       ...data,
