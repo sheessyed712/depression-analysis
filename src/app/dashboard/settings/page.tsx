@@ -87,7 +87,9 @@ export default function SettingsPage() {
     try {
       await deleteUserData(db, user.uid);
       // This will trigger onAuthStateChanged and redirect via layout effect
-      await auth.currentUser?.delete();
+      if (auth.currentUser) {
+        await auth.currentUser.delete();
+      }
       toast({
         title: 'Account Deleted',
         description: 'Your account and all associated data have been successfully deleted.',
