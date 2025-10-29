@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, type AuthError } from 'firebase/auth';
 import { useAuth } from '@/firebase';
 import { createUserProfile } from '@/lib/firestore';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
 
 const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -44,17 +45,26 @@ export function SignupForm() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!auth) return;
     setLoading(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       await createUserProfile(userCredential.user, values.name);
       router.push('/consent');
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign Up Failed',
-        description: error.message,
-      });
+      const authError = error as AuthError;
+      if (authError.code === 'auth/email-already-in-use') {
+        form.setError('email', {
+            type: 'manual',
+            message: 'This email is already registered. Please log in instead.',
+        });
+      } else {
+        toast({
+            variant: 'destructive',
+            title: 'Sign Up Failed',
+            description: authError.message,
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -111,7 +121,17 @@ export function SignupForm() {
                 <FormControl>
                   <Input placeholder="name@example.com" {...field} />
                 </FormControl>
-                <FormMessage />
+                 <FormMessage>
+                  {form.formState.errors.email?.message === 'This email is already registered. Please log in instead.' && (
+                    <span>
+                      This email is already registered. Please{' '}
+                      <Button variant="link" asChild className="p-0 h-auto">
+                        <Link href="/login">log in</Link>
+                      </Button>
+                      {' '}instead.
+                    </span>
+                  )}
+                </FormMessage>
               </FormItem>
             )}
           />
