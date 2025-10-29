@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useUser, useAuth, useFirestore } from '@/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,15 +23,25 @@ import { deleteUserData } from '@/lib/firestore';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useDashboard } from '../layout';
+import type { UserProfile } from '@/lib/types';
 
 export default function SettingsPage() {
   const { user } = useUser();
-  const { userProfile } = useDashboard();
   const auth = useAuth();
   const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  
+  // Safely get dashboard context
+  let dashboardContext;
+  try {
+    dashboardContext = useDashboard();
+  } catch (error) {
+    dashboardContext = { userProfile: null, profileLoading: true };
+  }
+  
+  const { userProfile, profileLoading } = dashboardContext;
 
   const handleDeleteData = async () => {
     if (!user || !auth) return;
@@ -52,6 +63,30 @@ export default function SettingsPage() {
       setLoading(false);
     }
   };
+
+  if (profileLoading) {
+      return (
+          <div className="space-y-6">
+              <h1 className="text-3xl font-bold">Settings</h1>
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Profile Information</CardTitle>
+                      <CardDescription>Your personal account details.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                          <Label htmlFor="name">Name</Label>
+                          <Input id="name" readOnly />
+                      </div>
+                      <div className="space-y-2">
+                          <Label htmlFor="email">Email</Label>
+                          <Input id="email" readOnly />
+                      </div>
+                  </CardContent>
+              </Card>
+          </div>
+      )
+  }
 
   return (
     <div className="space-y-6">
@@ -107,3 +142,4 @@ export default function SettingsPage() {
     </div>
   );
 }
+
